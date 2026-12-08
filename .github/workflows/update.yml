@@ -1,0 +1,35 @@
+name: Optional football data refresh
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 */6 * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  refresh:
+    if: vars.ALLOW_PUBLIC_DATA == 'yes'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - run: python3 scripts/update_matches.py
+        env:
+          FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
+          ALLOW_PUBLIC_DATA: ${{ vars.ALLOW_PUBLIC_DATA }}
+      - run: |
+          mkdir public
+          cp index.html style.css app.js manifest.webmanifest sw.js public/
+          cp -r icons data public/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
+        id: deployment
